@@ -1,35 +1,39 @@
 // --- Parameter Definitions ---
 
-export interface NumberParam {
+/** Show this param only when another param has a specific value */
+export interface VisibleWhen {
+  param: string;
+  value: string | number | boolean;
+}
+
+interface BaseParam {
+  label?: string;
+  /** Conditionally show this param based on another param's value */
+  visibleWhen?: VisibleWhen;
+}
+
+export interface NumberParam extends BaseParam {
   type: 'number';
   value: number;
   min: number;
   max: number;
   step?: number;
-  label?: string;
-  description?: string;
 }
 
-export interface ColorParam {
+export interface ColorParam extends BaseParam {
   type: 'color';
   value: string;
-  label?: string;
-  description?: string;
 }
 
-export interface BooleanParam {
+export interface BooleanParam extends BaseParam {
   type: 'boolean';
   value: boolean;
-  label?: string;
-  description?: string;
 }
 
-export interface SelectParam {
+export interface SelectParam extends BaseParam {
   type: 'select';
   value: string;
   options: string[];
-  label?: string;
-  description?: string;
 }
 
 export type ParamDef = NumberParam | ColorParam | BooleanParam | SelectParam;

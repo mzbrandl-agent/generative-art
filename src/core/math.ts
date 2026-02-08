@@ -73,6 +73,58 @@ export function wrap(value: number, min: number, max: number): number {
   return ((((value - min) % range) + range) % range) + min;
 }
 
+// --- Noise Utilities ---
+
+type Noise3DFn = (x: number, y: number, z: number) => number;
+
+/**
+ * Fractal Brownian Motion — layers multiple octaves of 3D noise
+ * to produce detail at multiple scales.
+ */
+export function fbm3D(
+  noise: Noise3DFn,
+  x: number,
+  y: number,
+  z: number,
+  octaves: number,
+  lacunarity: number = 2.0,
+  gain: number = 0.5,
+): number {
+  let sum = 0;
+  let amplitude = 1;
+  let frequency = 1;
+  let maxValue = 0;
+
+  for (let i = 0; i < octaves; i++) {
+    sum += amplitude * noise(x * frequency, y * frequency, z * frequency);
+    maxValue += amplitude;
+    amplitude *= gain;
+    frequency *= lacunarity;
+  }
+
+  return sum / maxValue;
+}
+
+/**
+ * 2D curl of a 3D scalar noise field (taking partial derivatives in x and y).
+ * Returns a divergence-free 2D vector — particles following this field
+ * never clump or diverge, producing fluid/smoke-like motion.
+ */
+export function curlNoise3D(
+  noise: Noise3DFn,
+  x: number,
+  y: number,
+  z: number,
+  epsilon: number = 0.001,
+): Vec2 {
+  // Approximate partial derivatives with central differences
+  const dNdy = (noise(x, y + epsilon, z) - noise(x, y - epsilon, z)) / (2 * epsilon);
+  const dNdx = (noise(x + epsilon, y, z) - noise(x - epsilon, y, z)) / (2 * epsilon);
+
+  // Curl in 2D: rotate gradient 90 degrees
+  return { x: dNdy, y: -dNdx };
+}
+
 // --- Constants ---
 
 export const TAU = Math.PI * 2;

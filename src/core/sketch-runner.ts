@@ -19,6 +19,8 @@ export interface SketchRunner {
   canvas(): HTMLCanvasElement;
   /** Get the current sketch context */
   context(): SketchContext | null;
+  /** Re-run setup to clear canvas and reset state */
+  clear(): void;
   /** Force a resize recalculation */
   resize(): void;
   /** Subscribe to FPS updates */
@@ -142,12 +144,6 @@ export function createSketchRunner(canvas: HTMLCanvasElement): SketchRunner {
 
       if (playing) {
         startLoop();
-      } else {
-        // Draw first frame even when paused
-        sketchContext.time = 0;
-        sketchContext.deltaTime = 0;
-        sketchContext.frame = 0;
-        sketch.draw(sketchContext);
       }
     },
 
@@ -198,6 +194,17 @@ export function createSketchRunner(canvas: HTMLCanvasElement): SketchRunner {
 
     context() {
       return sketchContext;
+    },
+
+    clear() {
+      if (!currentSketchRef || !sketchContext) return;
+      frameCount = 0;
+      startTime = performance.now();
+      lastFrameTime = startTime;
+      sketchContext.time = 0;
+      sketchContext.deltaTime = 0;
+      sketchContext.frame = 0;
+      currentSketchRef.setup(sketchContext);
     },
 
     resize() {

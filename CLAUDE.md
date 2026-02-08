@@ -45,10 +45,10 @@ import { defineSketch } from '../core/types';
 export default defineSketch({
   name: 'My Sketch',
   params: {
-    speed: { type: 'number', value: 1, min: 0, max: 5, step: 0.1, description: 'Movement speed' },
-    color: { type: 'color', value: '#ff6600', description: 'Primary color' },
-    enabled: { type: 'boolean', value: true, description: 'Toggle the effect' },
-    mode: { type: 'select', value: 'normal', options: ['normal', 'turbo'], description: 'Rendering mode' },
+    speed: { type: 'number', value: 1, min: 0, max: 5, step: 0.1 },
+    color: { type: 'color', value: '#ff6600' },
+    enabled: { type: 'boolean', value: true },
+    mode: { type: 'select', value: 'normal', options: ['normal', 'turbo'] },
   },
   setup(ctx) {
     // Called once when sketch loads. Initialize state here.
@@ -81,12 +81,10 @@ export default defineSketch({
 
 | Type | Properties | Tweakpane Control |
 |------|-----------|-------------------|
-| `number` | `value, min, max, step?, label?, description?` | Slider |
-| `color` | `value (hex), label?, description?` | Color picker |
-| `boolean` | `value, label?, description?` | Checkbox |
-| `select` | `value, options[], label?, description?` | Dropdown |
-
-All parameter types support an optional `description` field that is displayed as a read-only text below the control in the Tweakpane UI.
+| `number` | `value, min, max, step?, label?` | Slider |
+| `color` | `value (hex), label?` | Color picker |
+| `boolean` | `value, label?` | Checkbox |
+| `select` | `value, options[], label?` | Dropdown |
 
 ### SketchContext
 
@@ -125,8 +123,7 @@ Available in `setup()` and `draw()`:
 
 ## Behavior
 
-- Animation starts **paused** on load. Press Space or the Play button to start.
-- The first frame is always drawn immediately so the canvas isn't blank.
+- Animation starts **paused** on load. The first frame should be blank. Press Space or the Play button to start.
 
 ## Testing
 
@@ -145,7 +142,6 @@ When adding a new module, add a corresponding `*.test.ts` file with unit tests.
 - Use `ctx.beginPath()` + batch `moveTo/lineTo` + single `ctx.stroke()` for many lines
 - Canvas is DPR-scaled by the runner; draw in CSS pixel coordinates
 - Hex colors for param values (Tweakpane uses hex strings)
-- Always add a `description` to sketch parameters for UI tooltips
 
 ## Roadmap
 

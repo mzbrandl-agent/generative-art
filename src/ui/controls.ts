@@ -1,7 +1,9 @@
-import { Pane, type ListBladeApi } from 'tweakpane';
+import { Pane, type ListBladeApi, type FolderApi } from 'tweakpane';
 import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import type { BladeApi } from 'tweakpane';
-import type { Sketch, SketchParams } from '../core/types';
+import type { Sketch, SketchParams, ParamDef } from '../core/types';
+
+type BindingRef = ReturnType<FolderApi['addBinding']>;
 import type { SketchRunner } from '../core/sketch-runner';
 import { getSketches } from '../core/registry';
 import { exportPng } from '../export/png';
@@ -67,6 +69,10 @@ export function createControls(
     runner.step();
   });
 
+  playbackFolder.addButton({ title: 'Clear' }).on('click', () => {
+    runner.clear();
+  });
+
   // --- Export ---
   const exportFolder = pane.addFolder({ title: 'Export' });
 
@@ -101,15 +107,17 @@ export function bindSketchParams(
   params: Record<string, any>,
 ): () => void {
   const folder = pane.addFolder({ title: sketch.name, expanded: true });
-  // Insert the folder after the separator (index 2: selector, separator, then params)
-  // Tweakpane adds at the end by default which is fine — it goes after the FPS graph
+
+  // Track bindings by param key so we can wire up visibleWhen
+  const bindings = new Map<string, BindingRef>();
 
   for (const [key, def] of Object.entries(sketch.params)) {
     const label = def.label ?? key;
+    let binding: BindingRef;
 
     switch (def.type) {
       case 'number':
-        folder.addBinding(params, key, {
+        binding = folder.addBinding(params, key, {
           label,
           min: def.min,
           max: def.max,
@@ -118,30 +126,40 @@ export function bindSketchParams(
         break;
 
       case 'color':
-        folder.addBinding(params, key, { label });
+        binding = folder.addBinding(params, key, { label });
         break;
 
       case 'boolean':
-        folder.addBinding(params, key, { label });
+        binding = folder.addBinding(params, key, { label });
         break;
 
       case 'select':
-        folder.addBinding(params, key, {
+        binding = folder.addBinding(params, key, {
           label,
           options: Object.fromEntries(def.options.map((o) => [o, o])),
         });
         break;
     }
 
-    // Add description as a monitor blade if present (read-only display)
-    if (def.description) {
-      const descObj = { desc: def.description };
-      folder.addBinding(descObj, 'desc', {
-        label: '',
-        readonly: true,
-        multiline: true,
-      });
-    }
+    bindings.set(key, binding!);
+  }
+
+  // Wire up conditional visibility
+  for (const [key, def] of Object.entries(sketch.params)) {
+    if (!def.visibleWhen) continue;
+
+    const { param: depKey, value: depValue } = def.visibleWhen;
+    const blade = bindings.get(key);
+    const depBlade = bindings.get(depKey);
+    if (!blade || !depBlade) continue;
+
+    // Set initial visibility
+    blade.hidden = params[depKey] !== depValue;
+
+    // Update visibility when the dependency changes
+    depBlade.on('change', () => {
+      blade.hidden = params[depKey] !== depValue;
+    });
   }
 
   return () => {

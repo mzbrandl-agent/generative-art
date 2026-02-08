@@ -145,14 +145,14 @@ describe('SketchRunner', () => {
       expect(runner.currentSketch()).toBe(sketch2);
     });
 
-    it('draws first frame when paused', () => {
+    it('does not draw when loaded while paused', () => {
       const runner = createSketchRunner(canvas);
       runner.pause();
       const sketch = createMockSketch();
       runner.loadSketch(sketch);
 
-      // Should draw once for the initial frame
-      expect(mockDraw).toHaveBeenCalledTimes(1);
+      // Canvas should stay blank until play is pressed
+      expect(mockDraw).not.toHaveBeenCalled();
     });
   });
 
@@ -302,6 +302,27 @@ describe('SketchRunner', () => {
       // Context width/height should still be in CSS pixels
       expect(runner.context()?.width).toBe(800);
       expect(runner.context()?.height).toBe(600);
+    });
+  });
+
+  describe('clear', () => {
+    it('does nothing when no sketch is loaded', () => {
+      const runner = createSketchRunner(canvas);
+      // Should not throw
+      runner.clear();
+    });
+
+    it('re-runs setup and resets time/frame', () => {
+      const runner = createSketchRunner(canvas);
+      const sketch = createMockSketch();
+      runner.loadSketch(sketch);
+
+      mockSetup.mockClear();
+      runner.clear();
+
+      expect(mockSetup).toHaveBeenCalledTimes(1);
+      expect(runner.context()?.time).toBe(0);
+      expect(runner.context()?.frame).toBe(0);
     });
   });
 

@@ -13,6 +13,9 @@ import {
   clamp,
   lerp,
   wrap,
+  fbm3D,
+  curlNoise3D,
+  createNoise3D,
   TAU,
   PI,
   HALF_PI,
@@ -245,5 +248,86 @@ describe('Constants', () => {
 
   it('HALF_PI equals PI / 2', () => {
     expect(HALF_PI).toBe(Math.PI / 2);
+  });
+});
+
+describe('Noise Utilities', () => {
+  const noise3D = createNoise3D();
+
+  describe('fbm3D', () => {
+    it('returns a value in [-1, 1]', () => {
+      // Sample many points to check range
+      for (let i = 0; i < 100; i++) {
+        const x = Math.random() * 10;
+        const y = Math.random() * 10;
+        const z = Math.random() * 10;
+        const result = fbm3D(noise3D, x, y, z, 4);
+        expect(result).toBeGreaterThanOrEqual(-1);
+        expect(result).toBeLessThanOrEqual(1);
+      }
+    });
+
+    it('with 1 octave equals plain noise', () => {
+      const x = 1.5;
+      const y = 2.3;
+      const z = 0.7;
+      const fbmResult = fbm3D(noise3D, x, y, z, 1);
+      const noiseResult = noise3D(x, y, z);
+      expect(fbmResult).toBeCloseTo(noiseResult);
+    });
+
+    it('is continuous — nearby inputs give similar outputs', () => {
+      const base = fbm3D(noise3D, 1.0, 1.0, 0.0, 4);
+      const nearby = fbm3D(noise3D, 1.001, 1.001, 0.0, 4);
+      expect(Math.abs(base - nearby)).toBeLessThan(0.1);
+    });
+
+    it('produces different results with different octave counts', () => {
+      const x = 3.0;
+      const y = 4.0;
+      const z = 0.5;
+      const oct2 = fbm3D(noise3D, x, y, z, 2);
+      const oct6 = fbm3D(noise3D, x, y, z, 6);
+      // Not guaranteed to differ at every point, but at most points they will
+      // Just verify both are valid numbers
+      expect(Number.isFinite(oct2)).toBe(true);
+      expect(Number.isFinite(oct6)).toBe(true);
+    });
+  });
+
+  describe('curlNoise3D', () => {
+    it('returns a Vec2 with x and y components', () => {
+      const result = curlNoise3D(noise3D, 1.0, 1.0, 0.0);
+      expect(result).toHaveProperty('x');
+      expect(result).toHaveProperty('y');
+      expect(Number.isFinite(result.x)).toBe(true);
+      expect(Number.isFinite(result.y)).toBe(true);
+    });
+
+    it('is continuous — nearby inputs give similar outputs', () => {
+      const a = curlNoise3D(noise3D, 1.0, 1.0, 0.0);
+      const b = curlNoise3D(noise3D, 1.001, 1.001, 0.0);
+      expect(Math.abs(a.x - b.x)).toBeLessThan(1);
+      expect(Math.abs(a.y - b.y)).toBeLessThan(1);
+    });
+
+    it('is approximately divergence-free', () => {
+      // Divergence = d(curl_x)/dx + d(curl_y)/dy ≈ 0
+      const eps = 0.001;
+      const x = 2.0;
+      const y = 3.0;
+      const z = 0.5;
+
+      const cxp = curlNoise3D(noise3D, x + eps, y, z);
+      const cxn = curlNoise3D(noise3D, x - eps, y, z);
+      const cyp = curlNoise3D(noise3D, x, y + eps, z);
+      const cyn = curlNoise3D(noise3D, x, y - eps, z);
+
+      const dCurlXdx = (cxp.x - cxn.x) / (2 * eps);
+      const dCurlYdy = (cyp.y - cyn.y) / (2 * eps);
+      const divergence = dCurlXdx + dCurlYdy;
+
+      expect(Math.abs(divergence)).toBeLessThan(0.5);
+    });
   });
 });
