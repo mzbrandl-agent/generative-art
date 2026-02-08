@@ -36,7 +36,19 @@ export interface SelectParam extends BaseParam {
   options: string[];
 }
 
-export type ParamDef = NumberParam | ColorParam | BooleanParam | SelectParam;
+export interface ButtonParam extends BaseParam {
+  type: 'button';
+  /** Display text on the button */
+  title: string;
+  /** Callback invoked when button is clicked */
+  onClick: () => void;
+  /** Optional callback receiving the button API after creation (for updating title, etc.) */
+  ref?: (api: { title: string }) => void;
+  /** Buttons have no persistent value */
+  value: undefined;
+}
+
+export type ParamDef = NumberParam | ColorParam | BooleanParam | SelectParam | ButtonParam;
 
 export type SketchParams = Record<string, ParamDef>;
 

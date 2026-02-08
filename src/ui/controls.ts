@@ -1,7 +1,7 @@
 import { Pane, type ListBladeApi, type FolderApi } from 'tweakpane';
 import * as EssentialsPlugin from '@tweakpane/plugin-essentials';
 import type { BladeApi } from 'tweakpane';
-import type { Sketch, SketchParams, ParamDef } from '../core/types';
+import type { Sketch, SketchParams, ParamDef, ButtonParam } from '../core/types';
 
 type BindingRef = ReturnType<FolderApi['addBinding']>;
 import type { SketchRunner } from '../core/sketch-runner';
@@ -17,6 +17,8 @@ interface FpsGraphBladeApi extends BladeApi {
 export interface ControlsPane {
   pane: Pane;
   fpsGraph: FpsGraphBladeApi;
+  /** Update the Play/Pause button text to reflect current state */
+  syncPlayState(playing: boolean): void;
   dispose(): void;
 }
 
@@ -57,11 +59,14 @@ export function createControls(
   // --- Playback controls ---
   const playbackFolder = pane.addFolder({ title: 'Playback' });
 
-  playbackFolder.addButton({ title: 'Play / Pause' }).on('click', () => {
+  const playPauseBtn = playbackFolder.addButton({ title: 'Play' });
+  playPauseBtn.on('click', () => {
     if (runner.isPlaying()) {
       runner.pause();
+      playPauseBtn.title = 'Play';
     } else {
       runner.play();
+      playPauseBtn.title = 'Pause';
     }
   });
 
@@ -91,6 +96,9 @@ export function createControls(
   return {
     pane,
     fpsGraph,
+    syncPlayState(playing: boolean) {
+      playPauseBtn.title = playing ? 'Pause' : 'Play';
+    },
     dispose() {
       pane.dispose();
     },
@@ -109,15 +117,16 @@ export function bindSketchParams(
   const folder = pane.addFolder({ title: sketch.name, expanded: true });
 
   // Track bindings by param key so we can wire up visibleWhen
-  const bindings = new Map<string, BindingRef>();
+  // Buttons use addButton (returns BladeApi) rather than addBinding (returns BindingRef)
+  const bindings = new Map<string, BindingRef | BladeApi>();
 
   for (const [key, def] of Object.entries(sketch.params)) {
     const label = def.label ?? key;
-    let binding: BindingRef;
+    let blade: BindingRef | BladeApi;
 
     switch (def.type) {
       case 'number':
-        binding = folder.addBinding(params, key, {
+        blade = folder.addBinding(params, key, {
           label,
           min: def.min,
           max: def.max,
@@ -126,22 +135,31 @@ export function bindSketchParams(
         break;
 
       case 'color':
-        binding = folder.addBinding(params, key, { label });
+        blade = folder.addBinding(params, key, { label });
         break;
 
       case 'boolean':
-        binding = folder.addBinding(params, key, { label });
+        blade = folder.addBinding(params, key, { label });
         break;
 
       case 'select':
-        binding = folder.addBinding(params, key, {
+        blade = folder.addBinding(params, key, {
           label,
           options: Object.fromEntries(def.options.map((o) => [o, o])),
         });
         break;
+
+      case 'button': {
+        const btnDef = def as ButtonParam;
+        const btn = folder.addButton({ title: btnDef.title, label });
+        btn.on('click', () => btnDef.onClick());
+        btnDef.ref?.(btn);
+        blade = btn;
+        break;
+      }
     }
 
-    bindings.set(key, binding!);
+    bindings.set(key, blade!);
   }
 
   // Wire up conditional visibility
@@ -157,9 +175,12 @@ export function bindSketchParams(
     blade.hidden = params[depKey] !== depValue;
 
     // Update visibility when the dependency changes
-    depBlade.on('change', () => {
-      blade.hidden = params[depKey] !== depValue;
-    });
+    // Buttons don't emit 'change' events, so skip them as dependency sources
+    if (sketch.params[depKey]?.type !== 'button') {
+      (depBlade as BindingRef).on('change', () => {
+        blade.hidden = params[depKey] !== depValue;
+      });
+    }
   }
 
   return () => {

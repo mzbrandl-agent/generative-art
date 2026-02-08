@@ -59,6 +59,7 @@ window.addEventListener('keydown', (e) => {
     } else {
       runner.play();
     }
+    controls.syncPlayState(runner.isPlaying());
   }
 });
 
